@@ -35,13 +35,12 @@ Both of these were staged here and now run from `.github/workflows/`:
   `make prose` runs the same check locally.
 
 - **`rust.yml`** — the Rust port gate: format, build, tests,
-  doctests, clippy with `-D warnings`, and a lockfile check, all of them
-  inside `ci/rust/run.sh` so a contributor's local run and the hosted one
-  cannot say different things.
+  doctests and clippy with `-D warnings`, each cargo command `--locked`,
+  all of them inside `ci/rust/run.sh` so a contributor's local run and
+  the hosted one cannot say different things.
 
-  It clones five sibling repositories, because `rs/Cargo.toml` takes each
-  crate it depends on by path (they are on crates.io, but the committed
-  manifest stays path-only). It
-  needs no secrets. The `paths:` lists name everything the gate reads,
+  It checks out this repository alone, and cargo takes every crate from
+  crates.io, at the versions `rs/Cargo.lock` records. It needs no
+  secrets. The `paths:` lists name everything the gate reads,
   the grammar and its embedder included; a change there that skipped the
   gate would be a grammar change nothing measured.

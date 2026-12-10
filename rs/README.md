@@ -239,11 +239,9 @@ cargo add tabnas-c tabnas-parser tabnas-jsonic
 ```
 
 In this repository, `rs/Cargo.toml` takes the engine, the jsonic base
-grammar, and the expr operator plugin by path, with the fixture runner as
-a test-only path dependency, so clone `parser`, `json`, `jsonic`, `expr`
-and `support` next to this repository before building. The release
-workflow swaps the three runtime paths for crates.io versions, and drops
-the test-only one, when it publishes this crate.
+grammar, and the expr operator plugin from crates.io in the same way,
+with the fixture runner as a test-only dependency from crates.io too, so
+the crate builds with nothing checked out beside this repository.
 
 ## Differences from the canonical TypeScript
 

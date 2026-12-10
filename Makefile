@@ -5,10 +5,12 @@
 # the 100-program Csmith corpus against the TypeScript golden fixtures.
 # rs/ is the Rust port, which runs the same shared fixtures.
 #
-# TypeScript and Go build against the published @tabnas siblings (npm, the
-# Go proxy); admin/scripts/link.sh can point them at local checkouts instead
-# (node_modules symlinks + a go.work one level up). rs/ takes its tabnas
-# crates by path from sibling checkouts of parser/json/jsonic/expr/support.
+# Every runtime builds against published releases: the @tabnas packages
+# from npm, the Go modules from the module proxy and the tabnas crates from
+# crates.io, at the versions the manifests and lockfiles name.
+# admin/scripts/link.sh can point TypeScript and Go at local checkouts for
+# local work (node_modules symlinks + a go.work one level up), and that
+# wiring is never committed.
 
 .PHONY: all build test clean reset build-ts test-ts clean-ts build-go test-go \
         build-rs test-rs clean-rs embed prose prose-counts
