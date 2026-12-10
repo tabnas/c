@@ -467,17 +467,17 @@ cst, _ := tabnasc.Parse(`int f(int a){ return a + 1; }`, map[string]any{"extende
 **Parity:** `go test`'s `TestCsmithCorpus` is a hard gate and passes **100/100**
 against the TypeScript golden fixtures (the same `.json.gz` set the TS suite
 uses). The Go port builds against the published modules `go/go.mod`
-requires; a `go.work` over sibling `@tabnas` checkouts (see the CI note in
-[`AGENTS.md`](AGENTS.md)) is only for testing unreleased ones.
+requires; a `go.work` over sibling `@tabnas` checkouts, local wiring that
+is never committed (see [`AGENTS.md`](AGENTS.md)), is only for testing
+unreleased ones.
 
 ## Rust port
 
 A Rust port lives under [`rs/`](rs/): crate `tabnas-c`, library
 `tabnas_c`, a hand-translation of the TypeScript onto the Rust `tabnas`
 engine over `tabnas-jsonic`. The engine and the plugin are on crates.io
-as well, but this repository's `rs/Cargo.toml` takes each by path from a
-sibling checkout, and the release workflow swaps in crates.io versions
-when it publishes `tabnas-c`.
+as well, and this repository's `rs/Cargo.toml` takes each from there, at
+the versions `rs/Cargo.lock` records.
 
 ```rust
 let value = tabnas_c::parse("int f(int a) { return a + 1; }")?;

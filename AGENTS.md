@@ -55,6 +55,30 @@ script or loop you write, and anything sent to the background.
 
 A quick command that finishes within 30 seconds needs nothing extra.
 
+## Core principle: every port depends on published releases
+
+**Every port depends only on published releases of its dependencies.**
+This is the maintainer's instruction: "for all ports, ts,go,rs, each
+repo MUST use public published versions of deps". It covers TypeScript,
+Go and Rust alike, and every manifest this repository commits:
+
+- **A committed manifest names a published version**: an npm range that
+  the npm registry resolves, a Go module version on the module proxy, a
+  crates.io version. Never a `file:`, `link:` or `portal:` specifier or
+  a bare path, a `replace` that leaves this repository, a committed
+  `go.work`, or a Cargo `path` that leaves this repository. A path inside
+  this repository, to a harness or a benchmark of its own, names no
+  other repository and stays.
+- **CI resolves what a consumer resolves.** Every workflow builds and
+  tests this repository against the registries, at the versions its
+  manifests and lockfiles name. None clones, links or builds another
+  repository in place of a dependency.
+- **A change in another repository arrives by its release.** It is
+  published there first, and this repository's manifest then moves to
+  that release, its latest, as the first core principle has it. A
+  sibling checkout linked for local work is never committed, and a test
+  passed against one says nothing of what a consumer installs.
+
 ## What this project is
 
 `@tabnas/c` is a **grammar plugin** that parses **C source code** (C23 plus
@@ -87,7 +111,7 @@ const cst = new Tabnas().use(jsonic).use(C).parse('typedef int T; T x = 1;')
 |---|---|
 | [`ts/`](ts/) | **Canonical** implementation — the `@tabnas/c` package. |
 | [`go/`](go/) | **Go port**, at parity with the canonical. A hand-translation of the TypeScript: lexer (`tokens.go`/`symbols.go`/`matchers.go`), node helpers (`cst.go`/`node.go`), grammar parse/install + ref map (`grammar_install.go`/`refs.go`: the translation unit, conditional groups, external declarations and their end, the preprocessor directives), C's expressions, read by `@tabnas/expr` with C's operator table (`expr_grammar.go`), the armed fallback (`fallback.go`), the members API (`members.go`, `Member`), what a declaration binds read from its tokens (`declare.go`), the declaration, specifier, struct/union/enum, initializer and statement refs (`refs_newpath*.go`), and the extension constructs (`refs_ext.go`). `tabnasc.Parse`/`MakeC`/`ParseMeta` build the same tree as TypeScript, and `MakeStreaming` the streaming parser ("The streaming parser"); `go test` runs the shared fixtures (`parity_test.go`), the Csmith corpus against the TypeScript golden fixtures (`csmith_test.go`, 100/100), the repetition test (`repeat_test.go`) and the tree's invariants (`tree_test.go`). The upstream `@jsonic/c` is TypeScript-only, so this is a from-scratch hand-translation. |
-| [`rs/`](rs/) | **Rust port** — crate `tabnas-c` (lib `tabnas_c`), a hand-translation of the TypeScript onto the Rust `tabnas` engine over `tabnas-jsonic` and `tabnas-expr`, taken as path dependencies on sibling checkouts. C's expressions, read by `tabnas-expr` with C's operator table, are `src/expr_grammar.rs`, the armed fallback `src/fallback.rs` and `member(node, name)` `src/members.rs`. `cargo test` runs the shared `test/spec/*.tsv` fixtures (`tests/parity_test.rs`), the Csmith corpus and every Csmith tree's invariants (`tests/csmith_test.rs`), the tree's invariants over the fixtures (`tests/tree_test.rs`), the repetitions (`tests/repeat_test.rs`), the path-dispatch catalogue (`tests/path_dispatch_test.rs`) and the streaming parser's passes against `make()`'s (`tests/streaming_test.rs`, "The streaming parser"); the inputs where it answers differently from the canonical are recorded in [`DIVERGENCE.md`](DIVERGENCE.md) and pinned by `test/divergent.tsv` and named tests. See [`rs/AGENTS.md`](rs/AGENTS.md). |
+| [`rs/`](rs/) | **Rust port** — crate `tabnas-c` (lib `tabnas_c`), a hand-translation of the TypeScript onto the Rust `tabnas` engine over `tabnas-jsonic` and `tabnas-expr`, taken from crates.io. C's expressions, read by `tabnas-expr` with C's operator table, are `src/expr_grammar.rs`, the armed fallback `src/fallback.rs` and `member(node, name)` `src/members.rs`. `cargo test` runs the shared `test/spec/*.tsv` fixtures (`tests/parity_test.rs`), the Csmith corpus and every Csmith tree's invariants (`tests/csmith_test.rs`), the tree's invariants over the fixtures (`tests/tree_test.rs`), the repetitions (`tests/repeat_test.rs`), the path-dispatch catalogue (`tests/path_dispatch_test.rs`) and the streaming parser's passes against `make()`'s (`tests/streaming_test.rs`, "The streaming parser"); the inputs where it answers differently from the canonical are recorded in [`DIVERGENCE.md`](DIVERGENCE.md) and pinned by `test/divergent.tsv` and named tests. See [`rs/AGENTS.md`](rs/AGENTS.md). |
 | [`ts/c-grammar.jsonic`](ts/c-grammar.jsonic) | **Single source of truth** for the declarative grammar (rule shapes for the whole C surface), authored in jsonic-DSL syntax. |
 | [`ts/embed-grammar.js`](ts/embed-grammar.js) | Embeds `c-grammar.jsonic` into `src/c.ts` (between `BEGIN/END EMBEDDED` markers) as the `grammarText` string literal, **and** copies it verbatim to `go/c-grammar.jsonic` for `//go:embed`. The grammar contains backticks, so the Go side embeds from the file rather than inlining a raw string (unlike the smaller ports). Runs as the first half of `npm run build`. |
 | [`ts/src/c.ts`](ts/src/c.ts) | Plugin entry: token catalog wiring, lex matchers, grammar install, and the `@`-named ref map (conditions/actions bound by name from the grammar), the external declaration's dispatch and finishing (the names it binds) among them. |
@@ -194,18 +218,21 @@ engine). Peer dependencies (`ts/package.json`, all `>=0`):
 `@tabnas/parser`, `@tabnas/jsonic`, `@tabnas/expr`. The same three, plus
 `@tabnas/support`, are `"*"` devDependencies resolved from the **registry**,
 so a plain `npm install` builds against the published packages; the Go
-module likewise requires published versions in `go/go.mod`. Testing against
-unreleased siblings is local wiring you add yourself and never commit (see
-"Never commit the local wiring" below).
+module likewise requires published versions in `go/go.mod`, and the Rust
+crate names crates.io versions in `rs/Cargo.toml`, with `rs/Cargo.lock`
+committed. Testing against unreleased siblings is local wiring you add
+yourself and never commit (see "Never commit the local wiring" below).
 
 CI is `.github/workflows/ci.yml`, a caller of the org-shared
-`tabnas/.github` `polyglot-ci.yml` that passes
-`deps: "parser support debug json jsonic expr"` — those repos are cloned as
-siblings at `main` and this repo is built against them. The rest of the
-matrix lives in the shared workflow, not here. Alongside it:
-`.github/workflows/rust.yml` (`ci/rust/run.sh`), `clib.yml` (the C-ABI
-library, on pull requests touching `go/**`) and `docs.yml` (the prose
-gate).
+`tabnas/.github` `polyglot-ci.yml` that passes no `deps`, so that
+workflow clones and links no other repository: the TypeScript job
+installs from npm and the Go job resolves from the module proxy, at the
+versions this repository's manifests name. The rest of the matrix lives
+in the shared workflow, not here. Alongside it:
+`.github/workflows/rust.yml` (which checks out this repository alone and
+runs `ci/rust/run.sh`, with every crate from crates.io), `clib.yml` (the
+C-ABI library, on pull requests touching `go/**`) and `docs.yml` (the
+prose gate).
 
 ## The window setting
 
@@ -393,14 +420,15 @@ testing unreleased ones. `cd go && go test ./...` runs the unit tests, the
 shared `test/spec/*.tsv` fixtures (`TestSpec`) and the Csmith parity gate
 (`TestCsmithCorpus`).
 
-The Rust half takes the engine, `jsonic` and `expr` as path dependencies
-on sibling checkouts, with `support` as a path dev-dependency and `json`
-arriving through `jsonic` (`rs/Cargo.toml`), so nothing has to be
-published; `cd rs && cargo test --all-targets && cargo test --doc` runs
-the unit tests, the shared fixtures (`tests/parity_test.rs`), the Csmith
-gate (`tests/csmith_test.rs`), the tree's invariants, the repetitions, the
-path-dispatch catalogue and the README's examples. `ci/rust/run.sh` is the full gate, clippy and the lockfile check
-included. See [`rs/AGENTS.md`](rs/AGENTS.md).
+The Rust half takes the engine, `jsonic` and `expr` from crates.io, with
+`support` as a dev-dependency and `json` arriving through `jsonic`
+(`rs/Cargo.toml`), at the versions `rs/Cargo.lock` records;
+`cd rs && cargo test --all-targets && cargo test --doc` runs the unit
+tests, the shared fixtures (`tests/parity_test.rs`), the Csmith gate
+(`tests/csmith_test.rs`), the tree's invariants, the repetitions, the
+path-dispatch catalogue and the README's examples. `ci/rust/run.sh` is
+the full gate, clippy and `--locked` on every cargo command included.
+See [`rs/AGENTS.md`](rs/AGENTS.md).
 
 ## Verify your work
 
@@ -662,8 +690,8 @@ re-dispatch.
 ### Never commit the local wiring
 
 Testing against unreleased siblings means symlinked `node_modules`,
-`replace` directives and a workspace. None of it may reach a commit, and
-`git add -A` is how it does:
+`replace` directives, a workspace and a Cargo `path`. None of it may
+reach a commit, and `git add -A` is how it does:
 
 - `go mod edit -replace …=/abs/path` — CI reports it as `replacement
   directory /… does not exist`.
